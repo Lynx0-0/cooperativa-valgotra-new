@@ -53,7 +53,7 @@ import {
 // Categorie di esempio
 const PRODUCT_CATEGORIES = [
   "Materiali Riciclati",
-  "Prodotti Ecologici",
+  "Giardino e Verde",
   "Compost",
   "Attrezzature",
   "Divise da Lavoro",
@@ -373,7 +373,7 @@ export default function ProductManager() {
       
       {/* Dialog per aggiungere/modificare un prodotto */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editProduct ? "Modifica Prodotto" : "Aggiungi Nuovo Prodotto"}
@@ -411,7 +411,7 @@ export default function ProductManager() {
             
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="price">Prezzo (€) *</Label>
+                <Label htmlFor="price">Prezzo IVA inclusa (€) *</Label>
                 <Input
                   id="price"
                   name="price"
@@ -455,6 +455,36 @@ export default function ProductManager() {
               />
             </div>
             
+            <div className="space-y-2">
+              <Label htmlFor="unit_price_text">Prezzo per unità di misura (se venduto a peso o volume)</Label>
+              <Input id="unit_price_text" name="unit_price_text" value={formData.unit_price_text || ""} onChange={handleInputChange} placeholder="Es. 0,50 €/kg" />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="product_code">Codice o modello del prodotto</Label>
+              <Input id="product_code" name="product_code" value={formData.product_code || ""} onChange={handleInputChange} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="manufacturer">Fabbricante</Label>
+              <Input id="manufacturer" name="manufacturer" value={formData.manufacturer || ""} onChange={handleInputChange} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="manufacturer_contact">Indirizzo ed email del fabbricante</Label>
+              <Input id="manufacturer_contact" name="manufacturer_contact" value={formData.manufacturer_contact || ""} onChange={handleInputChange} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="safety_info">Avvertenze di sicurezza</Label>
+              <Input id="safety_info" name="safety_info" value={formData.safety_info || ""} onChange={handleInputChange} />
+            </div>
+
+            <p className="text-sm text-gray-600">
+              Fabbricante, codice e avvertenze sono obbligatori per la vendita online (Reg. UE 2023/988). Non usare
+              termini generici come &quot;ecologico&quot; o &quot;green&quot; senza una certificazione riconosciuta.
+            </p>
+
             <div className="flex flex-col gap-2">
               <div className="flex items-center space-x-2">
                 <Checkbox

@@ -1,6 +1,6 @@
 "use client"
 import Image from "next/image";
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,13 +30,16 @@ import {
 } from "@/components/ui/dialog"
 import { toast } from "sonner"
 import { ShoppingCart, Search, Tag, Package2, Plus, Minus, X } from "lucide-react"
-import { getAllProducts, Product, saveOrder, OrderItem } from "@/lib/db"
-import { Label } from "@radix-ui/react-label"
+import { getAllProducts, Product } from "@/lib/db"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
+import { NEGOZIO_ATTIVO } from "@/lib/azienda"
+import { scaricaTesto } from "@/lib/scarica"
 
 // Categorie di esempio
 const PRODUCT_CATEGORIES = [
   "Materiali Riciclati",
-  "Prodotti Ecologici",
+  "Giardino e Verde",
   "Compost",
   "Attrezzature",
   "Divise da Lavoro",
@@ -69,9 +72,9 @@ export default function NegozioPage() {
     notes: ""
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [condizioni, setCondizioni] = useState(false)
+  const [conferma, setConferma] = useState<{ numero: number; riepilogo: string; emailInviata: boolean } | null>(null)
   
-  // Riferimento per scorrere verso la cima della pagina
-  const topRef = useRef<HTMLDivElement>(null)
   
   // Filtra i prodotti in base a categoria e termine di ricerca
   const filterProducts = useCallback((
@@ -199,50 +202,29 @@ export default function NegozioPage() {
       return
     }
     
-    // Verifica che tutti i prodotti abbiano un ID valido
-    const invalidItems = cart.filter(item => !item.product.id)
-    if (invalidItems.length > 0) {
-      toast.error("Alcuni prodotti nel carrello non sono validi")
-      return
-    }
-    
     setIsSubmitting(true)
-    
+
     try {
-      // Prepara gli elementi dell'ordine con ID validi
-      const orderItems: OrderItem[] = cart
-        .filter(item => item.product.id) // Filtra solo item con ID
-        .map(item => ({
-          product_id: item.product.id!, // L'esclamativo dice a TypeScript che siamo sicuri che l'ID esiste
-          product_name: item.product.name,
-          quantity: item.quantity,
-          price: item.product.price
-        }))
-      
-      // Prepara i dati dell'ordine
-      const orderData = {
-        customer: formData,
-        items: orderItems,
-        total: calculateTotal(),
-        status: 'pending' as const, // usare 'as const' per il tipo corretto
-        created_at: new Date().toISOString()
+      const risposta = await fetch("/api/ordini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: formData,
+          items: cart.map((item) => ({ product_id: item.product.id, quantity: item.quantity })),
+          condizioni,
+        }),
+      })
+      const esito = await risposta.json()
+      if (!risposta.ok) {
+        toast.error(esito.errore || "Impossibile inviare l'ordine. Riprova più tardi.")
+        return
       }
-      
-      // Salva l'ordine nel database
-      await saveOrder(orderData)
-      
-      // Reset dopo l'invio completato
+
       setCart([])
       setIsCheckoutOpen(false)
-      setFormData({
-        name: "",
-        surname: "",
-        phone: "",
-        email: "",
-        notes: ""
-      })
-      
-      toast.success("Ordine inviato con successo! Verrai contattato presto per confermare i dettagli.")
+      setCondizioni(false)
+      setFormData({ name: "", surname: "", phone: "", email: "", notes: "" })
+      setConferma(esito)
     } catch (error) {
       console.error("Errore nell'invio dell'ordine:", error)
       toast.error("Impossibile inviare l'ordine. Riprova più tardi.")
@@ -263,16 +245,9 @@ export default function NegozioPage() {
     setIsCartOpen(true)
   }
   
-  // Scorrimento verso l'alto quando si apre il carrello
-  useEffect(() => {
-    if (isCartOpen && topRef.current) {
-      topRef.current.scrollIntoView({ behavior: 'smooth' })
-    }
-  }, [isCartOpen])
   
   return (
     <>
-      <div ref={topRef}></div>
       {/* Header della pagina */}
       <section className="bg-green-700 text-white py-16 md:py-24">
         <div className="container text-center">
@@ -286,11 +261,16 @@ export default function NegozioPage() {
       {/* Sezione principale del negozio */}
       <section className="py-16">
         <div className="container">
+          {!NEGOZIO_ATTIVO && (
+            <p className="mb-8 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900">
+              Gli ordini online non sono ancora attivi. Per acquistare, <Link href="/contatti" className="underline">contattaci</Link>.
+            </p>
+          )}
           {/* Controlli di filtro e ricerca */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
             <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-full sm:w-48">
+                <SelectTrigger aria-label="Categoria" className="w-full sm:w-48">
                   <SelectValue placeholder="Tutte le categorie" />
                 </SelectTrigger>
                 <SelectContent>
@@ -306,6 +286,7 @@ export default function NegozioPage() {
                 <Input
                   className="pl-10"
                   placeholder="Cerca prodotti..."
+                  aria-label="Cerca prodotti"
                   value={searchTerm}
                   onChange={handleSearchChange}
                 />
@@ -314,7 +295,7 @@ export default function NegozioPage() {
             
             <div className="flex items-center gap-4">
               <div className="text-sm text-gray-500">
-                {filteredProducts.length} {filteredProducts.length === 1 ? 'prodotto' : 'prodotti'} trovati
+                {filteredProducts.length} {filteredProducts.length === 1 ? 'prodotto trovato' : 'prodotti trovati'}
               </div>
               
               <Button
@@ -392,6 +373,8 @@ export default function NegozioPage() {
                       <CardTitle className="text-xl">{product.name}</CardTitle>
                       <p className="font-bold text-lg text-green-700">
                         {formatPrice(product.price)}
+                        <span className="block text-xs font-normal text-gray-600 text-right">IVA inclusa</span>
+                        {product.unit_price_text && <span className="block text-xs font-normal text-gray-600 text-right">{product.unit_price_text}</span>}
                       </p>
                     </div>
                     
@@ -404,14 +387,22 @@ export default function NegozioPage() {
                   </CardHeader>
                   
                   <CardContent className="flex-grow">
-                    <CardDescription className="text-sm text-gray-600 line-clamp-4">
+                    <CardDescription className="text-sm text-gray-600">
                       {product.description || "Nessuna descrizione disponibile."}
                     </CardDescription>
+                    {(product.manufacturer || product.product_code || product.safety_info) && (
+                      <dl className="mt-4 text-xs text-gray-600 space-y-1">
+                        {product.product_code && <div><dt className="inline font-semibold">Codice: </dt><dd className="inline">{product.product_code}</dd></div>}
+                        {product.manufacturer && <div><dt className="inline font-semibold">Fabbricante: </dt><dd className="inline">{product.manufacturer}{product.manufacturer_contact && `, ${product.manufacturer_contact}`}</dd></div>}
+                        {product.safety_info && <div><dt className="inline font-semibold">Avvertenze: </dt><dd className="inline">{product.safety_info}</dd></div>}
+                      </dl>
+                    )}
                   </CardContent>
                   
                   <CardFooter className="mt-auto">
                     <Button
                       className="w-full bg-green-700 hover:bg-green-800"
+                      disabled={!NEGOZIO_ATTIVO}
                       onClick={() => addToCart(product)}
                     >
                       <ShoppingCart className="mr-2 h-4 w-4" />
@@ -490,6 +481,7 @@ export default function NegozioPage() {
                           variant="outline"
                           size="icon"
                           className="h-8 w-8"
+                          aria-label={`Diminuisci quantità di ${item.product.name}`}
                           onClick={() => updateQuantity(item.product.id!, Math.max(1, item.quantity - 1))}
                         >
                           <Minus className="h-3 w-3" />
@@ -499,6 +491,7 @@ export default function NegozioPage() {
                           variant="outline"
                           size="icon"
                           className="h-8 w-8"
+                          aria-label={`Aumenta quantità di ${item.product.name}`}
                           onClick={() => updateQuantity(item.product.id!, item.quantity + 1)}
                         >
                           <Plus className="h-3 w-3" />
@@ -509,6 +502,7 @@ export default function NegozioPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-red-500 hover:text-red-600"
+                        aria-label={`Rimuovi ${item.product.name}`}
                         onClick={() => removeFromCart(item.product.id!)}
                       >
                         <X className="h-4 w-4" />
@@ -536,13 +530,31 @@ export default function NegozioPage() {
         </DialogContent>
       </Dialog>
       
+      {/* Conferma dell'ordine */}
+      <Dialog open={conferma !== null} onOpenChange={(aperto) => !aperto && setConferma(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ordine n. {conferma?.numero} ricevuto</DialogTitle>
+            <DialogDescription>
+              {conferma?.emailInviata
+                ? "Ti abbiamo inviato via email la conferma con le condizioni di vendita."
+                : "Non siamo riusciti a inviarti l'email di conferma: scarica e conserva il riepilogo."}{" "}
+              Ti contatteremo per concordare il ritiro.
+            </DialogDescription>
+          </DialogHeader>
+          <Button onClick={() => conferma && scaricaTesto(`ordine-${conferma.numero}.txt`, conferma.riepilogo)}>
+            Scarica la conferma
+          </Button>
+        </DialogContent>
+      </Dialog>
+
       {/* Dialog del checkout */}
       <Dialog open={isCheckoutOpen} onOpenChange={setIsCheckoutOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Completa il tuo ordine</DialogTitle>
             <DialogDescription>
-              Inserisci i tuoi dati per completare l&apos;ordine. Ti contatteremo per confermare i dettagli.
+              Inserisci i tuoi dati. Ti contatteremo per concordare il ritiro in sede.
             </DialogDescription>
           </DialogHeader>
           
@@ -587,12 +599,13 @@ export default function NegozioPage() {
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email *</Label>
               <Input
                 id="email"
                 name="email"
                 type="email"
-                placeholder="La tua email (opzionale)"
+                placeholder="Per ricevere la conferma"
+                required
                 value={formData.email}
                 onChange={handleInputChange}
               />
@@ -611,18 +624,39 @@ export default function NegozioPage() {
             </div>
             
             <div className="pt-4 border-t">
+              <h3 className="font-semibold mb-2">Riepilogo</h3>
+              <ul className="text-sm space-y-1 mb-3">
+                {cart.map((item) => (
+                  <li key={item.product.id} className="flex justify-between gap-4">
+                    <span>{item.quantity} × {item.product.name}</span>
+                    <span>{formatPrice(item.product.price * item.quantity)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-gray-600 mb-3">Ritiro in sede, senza costi aggiuntivi. Pagamento al ritiro. Recesso entro 14 giorni dal ritiro.</p>
               <div className="flex justify-between items-center mb-6">
-                <span className="font-semibold">Totale ordine</span>
+                <span className="font-semibold">Totale (IVA inclusa)</span>
                 <span className="font-bold text-lg">{formatPrice(calculateTotal())}</span>
               </div>
               
+              <div className="flex items-start gap-2 mb-4">
+                <Checkbox id="condizioni" checked={condizioni} onCheckedChange={(v) => setCondizioni(v === true)} className="mt-0.5" />
+                <Label htmlFor="condizioni" className="text-sm leading-snug block">
+                  Ho letto e accetto le <Link href="/condizioni-vendita" target="_blank" className="text-green-700 underline">condizioni di vendita</Link>,
+                  comprese le informazioni su recesso e garanzia legale
+                </Label>
+              </div>
+              <p className="text-sm text-gray-600 mb-4">
+                I dati servono a gestire l&apos;ordine: leggi l&apos;<Link href="/privacy" target="_blank" className="text-green-700 underline">informativa privacy</Link>.
+              </p>
+
               <div className="flex flex-col gap-3">
                 <Button
                   type="submit"
                   className="w-full bg-green-700 hover:bg-green-800"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !condizioni}
                 >
-                  {isSubmitting ? "Invio in corso..." : "Invia ordine"}
+                  {isSubmitting ? "Invio in corso..." : "Ordina con obbligo di pagamento"}
                 </Button>
                 
                 <Button

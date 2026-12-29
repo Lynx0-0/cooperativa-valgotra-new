@@ -1,10 +1,8 @@
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from './supabase';
 
-// Crea il client Supabase
-export const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
-);
+// Le date vuote dei moduli diventano null
+const conDataValida = <T extends Partial<Project>>(p: T) =>
+  ({ ...p, ...('completion_date' in p && { completion_date: p.completion_date || null }) });
 
 // Definizione tipi
 export type CallBooking = {
@@ -41,6 +39,11 @@ export type Product = {
   category?: string;
   in_stock: boolean;
   featured?: boolean;
+  product_code?: string;
+  manufacturer?: string;
+  manufacturer_contact?: string;
+  safety_info?: string;
+  unit_price_text?: string;
   created_at?: string;
 };
 
@@ -51,8 +54,20 @@ export type OrderItem = {
   price: number;
 };
 
+export type Withdrawal = {
+  id: string;
+  order_id: string | null;
+  order_number: string;
+  name: string;
+  email: string;
+  notes: string | null;
+  handled: boolean;
+  created_at: string;
+};
+
 export type Order = {
   id?: string;
+  number?: number;
   customer: {
     name: string;
     surname: string;
@@ -125,47 +140,24 @@ export async function updateBookingStatus(id: string, status: string) {
 }
 
 // Prenotazione chiamata
-export async function saveCallBooking(booking: Omit<CallBooking, 'id' | 'created_at'>) {
-  try {
-    const { data, error } = await supabase
-      .from('calls') // ATTENZIONE: Usa 'calls' come nella versione originale
-      .insert([{
-        ...booking,
-        status: booking.status || 'pending', // Default status
-      }])
-      .select();
-    
-    if (error) {
-      console.error('Errore Supabase:', error);
-      throw error;
-    }
-    
-    return data;
-  } catch (error) {
-    console.error('Errore dettagliato:', error);
-    throw error;
-  }
+export async function saveCallBooking(booking: Omit<CallBooking, 'id' | 'created_at' | 'status'>) {
+  const { error } = await supabase.rpc('prenota_chiamata', {
+    p_name: booking.name,
+    p_surname: booking.surname,
+    p_phone: booking.phone,
+    p_date: booking.date,
+    p_time_slot: booking.time_slot,
+    p_email: booking.email || null,
+    p_notes: booking.notes || null,
+  });
+  if (error) throw error;
 }
 
-// Ottieni slot orari occupati per una data
+// Fasce orarie occupate per una data
 export async function getBookedTimeSlots(date: string): Promise<string[]> {
-  try {
-    const { data, error } = await supabase
-      .from('calls') // ATTENZIONE: Usa 'calls' come nella versione originale
-      .select('time_slot')
-      .eq('date', date)
-      .neq('status', 'cancelled');
-    
-    if (error) {
-      console.error('Errore nel recupero degli slot orari occupati:', error);
-      throw error;
-    }
-    
-    return data?.map(item => item.time_slot) || [];
-  } catch (error) {
-    console.error('Errore dettagliato:', error);
-    return [];
-  }
+  const { data, error } = await supabase.rpc('fasce_occupate', { giorno: date });
+  if (error) throw error;
+  return data || [];
 }
 
 // Messaggi di contatto
@@ -189,19 +181,15 @@ export async function getAllContactMessages(): Promise<ContactMessage[]> {
 }
 
 // Salva un messaggio di contatto
-export async function saveContactMessage(message: ContactMessage) {
-  try {
-    const { data, error } = await supabase
-      .from('contact_messages')
-      .insert([message])
-      .select();
-    
-    if (error) throw error;
-    return data;
-  } catch (error) {
-    console.error('Errore nel salvataggio del messaggio:', error);
-    throw error;
-  }
+export async function saveContactMessage(message: Pick<ContactMessage, 'name' | 'email' | 'phone' | 'subject' | 'message'>) {
+  const { error } = await supabase.rpc('invia_messaggio', {
+    p_name: message.name,
+    p_email: message.email,
+    p_message: message.message,
+    p_phone: message.phone || null,
+    p_subject: message.subject || null,
+  });
+  if (error) throw error;
 }
 
 export async function markMessageAsRead(id: string, read: boolean = true) {
@@ -314,32 +302,19 @@ export async function getAllOrders(): Promise<Order[]> {
   }
 }
 
-export async function saveOrder(order: Order) {
-  try {
-    console.log("Tentativo di salvare l'ordine:", order);
-    
-    // Aggiungere un controllo preliminare
-    if (!order || !order.customer || !order.items || order.items.length === 0) {
-      console.error("Dati dell'ordine non validi:", order);
-      throw new Error("Dati dell'ordine incompleti o non validi");
-    }
-    
-    const { data, error } = await supabase
-      .from('orders')
-      .insert([order])
-      .select();
+// Recessi
+export async function getAllWithdrawals(): Promise<Withdrawal[]> {
+  const { data, error } = await supabase
+    .from('withdrawals')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
 
-    if (error) {
-      console.error("Errore Supabase dettagliato:", JSON.stringify(error, null, 2));
-      throw error;
-    }
-    
-    console.log("Ordine salvato con successo:", data);
-    return data;
-  } catch (error: unknown) { // Usiamo unknown anziché any per rispettare i tipi stretti
-    console.error("Errore completo nel salvataggio dell'ordine:", error);
-    throw error;
-  }
+export async function setWithdrawalHandled(id: string, handled: boolean) {
+  const { error } = await supabase.from('withdrawals').update({ handled }).eq('id', id);
+  if (error) throw error;
 }
 
 export async function updateOrderStatus(
@@ -381,7 +356,7 @@ export async function saveProject(project: Project) {
   try {
     const { data, error } = await supabase
       .from('projects')
-      .insert([project])
+      .insert([conDataValida(project)])
       .select();
     
     if (error) throw error;
@@ -394,9 +369,6 @@ export async function saveProject(project: Project) {
 
 export async function updateProject(id: string, project: Partial<Project>) {
   try {
-    console.log('Updating project with ID:', id);
-    console.log('Data to update:', project);
-    
     // Assicuriamoci che gallery_images sia un array se presente
     if (project.gallery_images && !Array.isArray(project.gallery_images)) {
       project.gallery_images = [];
@@ -405,7 +377,7 @@ export async function updateProject(id: string, project: Partial<Project>) {
     
     const { data, error } = await supabase
       .from('projects')
-      .update(project)
+      .update(conDataValida(project))
       .eq('id', id)
       .select();
     
@@ -414,7 +386,6 @@ export async function updateProject(id: string, project: Partial<Project>) {
       throw error;
     }
     
-    console.log('Progetto aggiornato con successo:', data);
     return data;
   } catch (error) {
     // Mostriamo dettagli completi dell'errore

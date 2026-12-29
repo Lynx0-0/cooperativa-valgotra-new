@@ -9,15 +9,11 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { toast } from "sonner"
 
 import { supabase } from '@/lib/supabase'
-import { verifyPassword } from '@/lib/password-utils'
 
-// Credenziali temporanee (in un'implementazione reale si userebbero quelle del database)
-//const ADMIN_USERNAME = "admin"
-//const ADMIN_PASSWORD = "valgotra2025"
 
 export default function AdminLoginPage() {
   const router = useRouter()
-  const [username, setUsername] = useState("")
+  const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
@@ -28,40 +24,23 @@ export default function AdminLoginPage() {
     setIsLoading(true)
     
     try {
-      // Recupera l'utente dal database
-      const { data, error } = await supabase
-        .from('admin_users')
-        .select('*')
-        .eq('username', username)
-        .eq('active', true)
-        .single()
-      
-      if (error || !data) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        setError(error.status === 429 ? "Troppi tentativi, riprova tra qualche minuto" : "Credenziali non valide")
+        setIsLoading(false)
+        return
+      }
+
+      const { data: isAdmin } = await supabase.rpc("sono_admin")
+      if (isAdmin !== true) {
+        await supabase.auth.signOut()
         setError("Credenziali non valide")
         setIsLoading(false)
         return
       }
-      
-      // Verifica la password
-      const isValid = await verifyPassword(password, data.password_hash)
-      
-      if (isValid) {
-        // Aggiorna il timestamp dell'ultimo login
-        await supabase
-          .from('admin_users')
-          .update({ last_login: new Date().toISOString() })
-          .eq('id', data.id)
-        
-        // Salva l'ID dell'utente autenticato
-        localStorage.setItem("admin_id", data.id)
-        localStorage.setItem("admin_authenticated", "true")
-        
-        toast.success("Login effettuato con successo")
-        router.push("/admin/dashboard")
-      } else {
-        setError("Credenziali non valide")
-        setIsLoading(false)
-      }
+
+      toast.success("Login effettuato con successo")
+      router.push("/admin/dashboard")
     } catch (error) {
       console.error("Errore durante il login:", error)
       setError("Si è verificato un errore durante il login")
@@ -82,18 +61,19 @@ export default function AdminLoginPage() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="bg-red-50 text-red-800 text-sm p-3 rounded-md">
+                <div role="alert" className="bg-red-50 text-red-800 text-sm p-3 rounded-md">
                   {error}
                 </div>
               )}
               
               <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
-                  id="username"
-                  placeholder="Username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  id="email"
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
@@ -102,7 +82,7 @@ export default function AdminLoginPage() {
                 <Input
                   id="password"
                   type="password"
-                  placeholder="Password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

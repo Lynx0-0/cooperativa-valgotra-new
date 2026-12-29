@@ -1,0 +1,48 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+# Solo API: il sito è su Vercel. HTTPS è gestito da Apache. Nessun registro degli accessi qui.
+:8080 {
+	request_body {
+		max_size 1MB
+	}
+
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3000
+	}
+
+	handle /auth/v1/* {
+		# "route" esegue le righe nell'ordine in cui sono scritte
+		route {
+			# La gestione degli utenti si fa solo dal Raspberry (script/crea-admin.sh)
+			@riservato path /auth/v1/admin /auth/v1/admin/*
+			respond @riservato 404
+
+			# Il login è accettato solo dalle pagine del sito
+			@preflight method OPTIONS
+			header @preflight {
+				Access-Control-Allow-Origin {$SITE_URL}
+				Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+				Access-Control-Allow-Headers "authorization, apikey, content-type, x-client-info, x-supabase-api-version"
+				Access-Control-Max-Age 3600
+			}
+			respond @preflight 204
+
+			uri strip_prefix /auth/v1
+			reverse_proxy auth:9999 {
+				header_up X-Real-IP {client_ip}
+				header_down Access-Control-Allow-Origin {$SITE_URL}
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

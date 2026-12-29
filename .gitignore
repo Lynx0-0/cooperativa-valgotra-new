@@ -36,3 +36,7 @@ yarn-error.log*
 # Typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Raspberry Pi
+deploy/pi5/backup/
+deploy/pi5/vercel.env

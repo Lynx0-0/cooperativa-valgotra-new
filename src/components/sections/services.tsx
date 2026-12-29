@@ -105,7 +105,7 @@ export default function Services() {
                   
                   <CardFooter className="justify-center pb-6">
                     <Button asChild variant="outline" className="border-green-700 text-green-700 hover:bg-green-50">
-                      <Link href={`/servizi/${service.id}`}>Scopri di più</Link>
+                      <Link href="/servizi">Scopri di più</Link>
                     </Button>
                   </CardFooter>
                 </Card>
@@ -127,15 +127,14 @@ export default function Services() {
             
             <div className="flex gap-2">
               {Array.from({ length: totalPages }).map((_, i) => (
-                <div 
+                <button
+                  type="button"
                   key={i}
                   className={`h-3 w-3 rounded-full cursor-pointer transition-colors ${
                     i === currentPage ? "bg-green-700" : "bg-gray-300"
                   }`}
                   onClick={() => setCurrentPage(i)}
-                  role="button"
                   aria-label={`Pagina ${i + 1}`}
-                  tabIndex={0}
                 />
               ))}
             </div>

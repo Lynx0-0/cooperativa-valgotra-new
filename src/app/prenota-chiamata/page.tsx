@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Calendar } from "@/components/ui/calendar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,9 +52,9 @@ export default function PrenotaChiamataPage() {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     
-    // Disabilita date passate e weekend
+    // Si prenota dal giorno dopo; niente weekend
     const day = date.getDay()
-    return isBefore(date, today) || day === 0 || day === 6
+    return !isBefore(today, date) || day === 0 || day === 6
   }
 
   // Carica gli slot orari occupati quando viene selezionata una data
@@ -169,7 +170,7 @@ export default function PrenotaChiamataPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
                         </svg>
                       </span>
-                      <span>Le chiamate sono disponibili dal lunedì al sabato</span>
+                      <span>Le chiamate sono disponibili dal lunedì al venerdì</span>
                     </li>
                     <li className="flex items-start">
                       <span className="bg-green-100 text-green-700 rounded-full p-1 mr-2 flex-shrink-0">
@@ -177,7 +178,7 @@ export default function PrenotaChiamataPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
                         </svg>
                       </span>
-                      <span>La chiamata sara effettuata da un nostro esperto</span>
+                      <span>La chiamata sarà effettuata da un nostro esperto</span>
                     </li>
                     <li className="flex items-start">
                       <span className="bg-green-100 text-green-700 rounded-full p-1 mr-2 flex-shrink-0">
@@ -185,7 +186,7 @@ export default function PrenotaChiamataPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
                         </svg>
                       </span>
-                      <span>Offriamo la massima disponibilita</span>
+                      <span>Offriamo la massima disponibilità</span>
                     </li>
                     <li className="flex items-start">
                       <span className="bg-green-100 text-green-700 rounded-full p-1 mr-2 flex-shrink-0">
@@ -211,7 +212,7 @@ export default function PrenotaChiamataPage() {
       
       {/* Dialog per la selezione dell'orario e i dati personali */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Completa la tua prenotazione</DialogTitle>
             <DialogDescription>
@@ -290,6 +291,7 @@ export default function PrenotaChiamataPage() {
           id={`slot-${slot}`}
           disabled={isBooked}
           className="peer sr-only"
+          aria-label={slot}
         />
         <Label
           htmlFor={`slot-${slot}`}
@@ -298,7 +300,7 @@ export default function PrenotaChiamataPage() {
               ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
               : timeSlot === slot
                 ? "border-green-700 bg-green-50 text-green-700 font-bold ring-2 ring-green-700"
-                : "border-gray-200 hover:bg-gray-100 peer-checked:border-green-700 peer-checked:bg-green-50 peer-checked:text-green-700 cursor-pointer"
+                : "border-gray-200 hover:bg-gray-100 peer-focus-visible:ring-2 peer-focus-visible:ring-green-700 peer-checked:border-green-700 peer-checked:bg-green-50 peer-checked:text-green-700 cursor-pointer"
           }`}
         >
           {slot}
@@ -321,6 +323,11 @@ export default function PrenotaChiamataPage() {
               />
             </div>
             
+            <p className="text-sm text-gray-600">
+              Useremo i tuoi dati solo per la chiamata e li elimineremo dopo 6 mesi. Leggi
+              l&apos;<Link href="/privacy" className="text-green-700 underline">informativa privacy</Link>.
+            </p>
+
             <DialogFooter>
               <Button
                 type="button"

@@ -219,7 +219,7 @@ export default function OrderManager() {
               {filteredOrders.map((order) => (
                 <TableRow key={order.id}>
                   <TableCell className="font-medium">
-                    #{order.id?.substring(0, 8)}
+                    n. {order.number}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col">
@@ -299,7 +299,7 @@ export default function OrderManager() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  Dettagli Ordine #{selectedOrder.id?.substring(0, 8)}
+                  Dettagli Ordine n. {selectedOrder.number}
                 </DialogTitle>
                 <DialogDescription>
                   Ordine effettuato il {formatDate(selectedOrder.created_at)}

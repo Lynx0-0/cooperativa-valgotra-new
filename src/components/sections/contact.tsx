@@ -1,15 +1,16 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
-import { MapPin, Phone, Mail, CheckCircle2, SendIcon, Link } from "lucide-react"
+import { MapPin, Phone, Mail, CheckCircle2, SendIcon } from "lucide-react"
 import { toast } from "sonner"
 import { saveContactMessage } from "@/lib/db"
+import { AZIENDA, TEL_HREF } from "@/lib/azienda"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 export default function Contact() {
@@ -18,8 +19,7 @@ export default function Contact() {
     email: "",
     phone: "",
     subject: "",
-    message: "",
-    privacy: false
+    message: ""
   })
   
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -30,17 +30,8 @@ export default function Contact() {
     setFormData(prev => ({ ...prev, [name]: value }))
   }
   
-  const handleCheckboxChange = (checked: boolean) => {
-    setFormData(prev => ({ ...prev, privacy: checked }))
-  }
-  
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    if (!formData.privacy) {
-      toast.error("Devi accettare la Privacy Policy per inviare il messaggio")
-      return
-    }
     
     try {
       setIsSubmitting(true)
@@ -51,10 +42,7 @@ export default function Contact() {
         email: formData.email,
         phone: formData.phone || undefined, // Usa undefined invece di null
         subject: formData.subject || undefined, // Usa undefined invece di null
-        message: formData.message,
-        read: false,
-        archived: false,
-        created_at: new Date().toISOString()
+        message: formData.message
       }
       
       // Salva il messaggio nel database
@@ -69,8 +57,7 @@ export default function Contact() {
         email: "",
         phone: "",
         subject: "",
-        message: "",
-        privacy: false
+        message: ""
       })
       
       // Mostra toast di conferma
@@ -92,7 +79,7 @@ export default function Contact() {
   // Se il messaggio è stato inviato con successo, mostra il componente di successo
   if (submitSuccess) {
     return (
-      <section className="py-16 md:py-24 bg-gray-50">
+      <section id="contatti" className="py-16 md:py-24 bg-gray-50">
         <div className="container">
           <div className="max-w-4xl mx-auto">
             <Card className="p-8 md:p-12 shadow-xl text-center">
@@ -136,7 +123,7 @@ export default function Contact() {
   }
   
   return (
-    <section className="py-16 md:py-24 bg-gray-50">
+    <section id="contatti" className="py-16 md:py-24 bg-gray-50">
       <div className="container">
         <h2 className="text-3xl md:text-4xl font-bold text-center mb-4">Contattaci</h2>
         <div className="h-1 w-16 bg-yellow-400 mx-auto mb-12"></div>
@@ -150,8 +137,7 @@ export default function Contact() {
               </div>
               <h3 className="font-bold text-lg mb-2">Indirizzo</h3>
               <p className="text-gray-600">
-                LOCALITA&apos; BRAIOLE 46 - 43051 - ALBARETO (PR) <br />
-                Valgotra, Italia
+                {AZIENDA.sede}
               </p>
             </Card>
             
@@ -161,7 +147,7 @@ export default function Contact() {
               </div>
               <h3 className="font-bold text-lg mb-2">Telefono</h3>
               <p className="text-gray-600">
-                +39 3282705422<br />
+                <a href={TEL_HREF} className="hover:underline">{AZIENDA.telefono}</a><br />
                 Lun-Sab: 8:00-18:00
               </p>
             </Card>
@@ -172,7 +158,7 @@ export default function Contact() {
               </div>
               <h3 className="font-bold text-lg mb-2">Email</h3>
               <p className="text-gray-600">
-                coperativavalgotra54@gmail.com
+                <a href={`mailto:${AZIENDA.email}`} className="hover:underline break-all">{AZIENDA.email}</a>
               </p>
             </Card>
           </div>
@@ -182,7 +168,7 @@ export default function Contact() {
             <form onSubmit={handleSubmit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Nome e Cognome</Label>
+                  <Label htmlFor="name">Nome e Cognome *</Label>
                   <Input
                     id="name"
                     name="name"
@@ -194,7 +180,7 @@ export default function Contact() {
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">Email *</Label>
                   <Input
                     id="email"
                     name="email"
@@ -231,7 +217,7 @@ export default function Contact() {
               </div>
               
               <div className="space-y-2 mb-6">
-                <Label htmlFor="message">Messaggio</Label>
+                <Label htmlFor="message">Messaggio *</Label>
                 <Textarea
                   id="message"
                   name="message"
@@ -243,18 +229,10 @@ export default function Contact() {
                 />
               </div>
               
-              <div className="flex items-center space-x-2 mb-6">
-                <Checkbox 
-                  id="privacy" 
-                  checked={formData.privacy} 
-                  onCheckedChange={handleCheckboxChange} 
-                  required 
-                  disabled={isSubmitting}
-                />
-                <Label htmlFor="privacy" className="text-sm">
-                  Ho letto e accetto la <Link href="/privacy" className="text-green-700 hover:underline">Privacy Policy</Link>
-                </Label>
-              </div>
+              <p className="text-sm text-gray-600 mb-6">
+                Useremo i tuoi dati solo per rispondere alla richiesta e li elimineremo dopo 12 mesi. Leggi
+                l&apos;<Link href="/privacy" className="text-green-700 underline">informativa privacy</Link>.
+              </p>
               
               <div className="text-center">
                 <Button 

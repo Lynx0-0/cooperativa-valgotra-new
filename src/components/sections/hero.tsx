@@ -8,7 +8,7 @@ export default function Hero() {
       <div 
         className="absolute inset-0 bg-black/50 z-0"
         style={{
-          backgroundImage: "url('/images/hero-bg.jpg')", 
+          backgroundImage: "url('/images/hero-bg.webp')", 
           backgroundSize: "cover",
           backgroundPosition: "center",
           backgroundBlendMode: "overlay"
@@ -20,7 +20,7 @@ export default function Hero() {
           Benvenuti alla Cooperativa Valgotra
         </h1>
         <p className="text-lg md:text-xl text-white max-w-3xl mx-auto mb-8">
-          Dal 1974 serviamo la comunità con passione, innovazione e rispetto per l&apos;ambiente.
+          Dal 1974 serviamo la comunità con passione, esperienza e attenzione al territorio.
         </p>
         <div className="flex flex-col sm:flex-row justify-center gap-4">
           <Button asChild className="bg-green-700 hover:bg-green-800 text-white text-lg py-6 px-8">

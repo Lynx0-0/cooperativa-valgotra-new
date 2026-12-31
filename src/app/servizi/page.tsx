@@ -116,8 +116,8 @@ export default function ServiziPage() {
         <div className="container text-center">
           <h1 className="text-3xl md:text-5xl font-bold mb-6">I Nostri Servizi</h1>
           <p className="text-lg md:text-xl max-w-3xl mx-auto">
-            Scopri la gamma completa di servizi che offriamo per la comunità e l&apos;ambiente.
-            Qualità, professionalità e sostenibilità sono i nostri valori fondamentali.
+            Scopri la gamma completa di servizi che offriamo per la comunità e il territorio.
+            Qualità e professionalità sono i nostri valori fondamentali.
           </p>
         </div>
       </section>
@@ -192,7 +192,7 @@ export default function ServiziPage() {
             <div className="bg-white p-6 rounded-lg shadow-md">
               <h3 className="text-xl font-bold mb-2">Quali zone coprite con i vostri servizi?</h3>
               <p className="text-gray-600">
-                Operiamo principalmente nella provincia di Parma e nelle zone limitrofe, ma alcuni.
+                Operiamo principalmente nella provincia di Parma e nelle zone limitrofe.
                 Contattaci per verificare la disponibilità nella tua zona.
               </p>
             </div>

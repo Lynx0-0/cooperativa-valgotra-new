@@ -7,13 +7,13 @@ import { Menu, X } from "lucide-react"
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   return (
-    <nav className="sticky top-0 z-50 bg-white shadow-sm">
+    <nav aria-label="Principale" className="sticky top-0 z-50 bg-white shadow-sm">
       <div className="container mx-auto px-4 flex items-center justify-between py-4">
         <Link href="/" className="flex items-center">
           <div className="flex items-center">
             <div 
               className="h-10 w-10 bg-contain bg-no-repeat bg-center mr-3"
-              style={{ backgroundImage: "url('/images/logo.png')" }}
+              style={{ backgroundImage: "url('/images/logo.webp')" }}
             ></div>
             <span className="text-green-700 font-bold">Coop. Valgotra</span>
           </div>
@@ -26,6 +26,7 @@ export default function Navbar() {
             size="icon"
             onClick={() => setIsOpen(!isOpen)}
             aria-label="Menu"
+            aria-expanded={isOpen}
           >
             {isOpen ? <X size={24} /> : <Menu size={24} />}
           </Button>
@@ -44,6 +45,9 @@ export default function Navbar() {
           </Link>
           <Link href="/negozio" className="text-gray-700 hover:text-green-700 font-medium">
             Negozio
+          </Link>
+          <Link href="/contatti" className="text-gray-700 hover:text-green-700 font-medium">
+            Contatti
           </Link>
           <Button asChild className="bg-green-700 hover:bg-green-800">
             <Link href="/prenota-chiamata">Prenota Chiamata</Link>
@@ -81,6 +85,13 @@ export default function Navbar() {
                 onClick={() => setIsOpen(false)}
               >
                 Negozio
+              </Link>
+              <Link
+                href="/contatti"
+                className="text-gray-700 hover:text-green-700 font-medium py-2"
+                onClick={() => setIsOpen(false)}
+              >
+                Contatti
               </Link>
               <Button asChild className="bg-green-700 hover:bg-green-800 w-full">
                 <Link

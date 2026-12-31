@@ -37,44 +37,7 @@ export default function EditProjectGalleryPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [projectId, setProjectId] = useState<string>("")
   const [error, setError] = useState<string | null>(null)
-  const [tableName, setTableName] = useState<string | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
-  
-  // Ottieni il nome della tabella (debug)
-  useEffect(() => {
-    const getTableInfo = async () => {
-      try {
-        const { error: projectsError } = await supabase
-          .from('projects')
-          .select('id')
-          .limit(1);
-        
-        if (projectsError) {
-          console.error("Errore nell'accesso alla tabella 'projects':", projectsError);
-          // Prova un nome alternativo
-          const { error: altError } = await supabase
-            .from('progetti')
-            .select('id')
-            .limit(1);
-          
-          if (!altError) {
-            setTableName('progetti');
-            console.log("Tabella corretta trovata: 'progetti'");
-          } else {
-            console.error("Errore nell'accesso alla tabella 'progetti':", altError);
-            setTableName('sconosciuta');
-          }
-        } else {
-          setTableName('projects');
-          console.log("Tabella corretta trovata: 'projects'");
-        }
-      } catch (error) {
-        console.error("Errore nel controllo della tabella:", error);
-      }
-    };
-    
-    getTableInfo();
-  }, []);
   
   // Carica il progetto
   useEffect(() => {
@@ -100,26 +63,21 @@ export default function EditProjectGalleryPage() {
           throw new Error("ID progetto mancante nell'URL");
         }
         
-        console.log("Project ID:", idParam);
         setProjectId(idParam);
         
         const projects = await getAllProjects()
-        console.log("Projects loaded:", projects.length)
         
         const foundProject = projects.find(p => p.id === idParam)
-        console.log("Found project:", foundProject?.title || "Not found")
         
         if (foundProject) {
           setProject(foundProject)
           // Assicurati che gallery_images sia sempre un array
           setGalleryImages(Array.isArray(foundProject.gallery_images) ? foundProject.gallery_images : [])
-          console.log("Gallery images loaded:", 
-            Array.isArray(foundProject.gallery_images) ? foundProject.gallery_images.length : 'nessuna (non è un array)')
         } else {
           console.error("Progetto non trovato:", idParam)
           setError("Progetto non trovato")
           toast.error("Progetto non trovato")
-          setTimeout(() => router.push("/admin/progetti"), 2000)
+          setTimeout(() => router.push("/admin/dashboard"), 2000)
         }
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Errore sconosciuto";
@@ -155,7 +113,7 @@ export default function EditProjectGalleryPage() {
   
   // Torna alla lista progetti
   const goBackToProjects = () => {
-    router.push("/admin/progetti")
+    router.push("/admin/dashboard")
   }
   
   // Salva le modifiche al progetto - NUOVA IMPLEMENTAZIONE DIRETTA CON SUPABASE
@@ -170,8 +128,6 @@ export default function EditProjectGalleryPage() {
       setIsSaving(true)
       setError(null)
       setSaveSuccess(false)
-      console.log("Saving gallery images for project ID:", projectId)
-      console.log("Images to save:", galleryImages)
       
       // Verifica che galleryImages sia un array
       if (!Array.isArray(galleryImages)) {
@@ -180,13 +136,9 @@ export default function EditProjectGalleryPage() {
         return
       }
       
-      // Determinare la tabella corretta da usare
-      const tableToUse = tableName === 'progetti' ? 'progetti' : 'projects';
-      console.log(`Usando tabella: ${tableToUse}`);
-      
       // Aggiornamento diretto tramite Supabase client
       const { error: updateError } = await supabase
-        .from(tableToUse)
+        .from('projects')
         .update({ gallery_images: galleryImages })
         .eq('id', projectId)
         .select();
@@ -201,7 +153,7 @@ export default function EditProjectGalleryPage() {
       setSaveSuccess(true);
       
       // Non reindirizzare automaticamente
-      // setTimeout(() => router.push("/admin/progetti"), 1000)
+      // setTimeout(() => router.push("/admin/dashboard"), 1000)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Errore sconosciuto";
       console.error("Errore nel salvataggio della galleria:", error)
@@ -225,7 +177,7 @@ export default function EditProjectGalleryPage() {
     return (
       <div className="container py-8 flex flex-col justify-center items-center min-h-[60vh]">
         <div className="text-red-500 text-xl mb-4">{error}</div>
-        <Button onClick={() => router.push("/admin/progetti")}>
+        <Button onClick={() => router.push("/admin/dashboard")}>
           Torna alla lista progetti
         </Button>
       </div>
@@ -246,7 +198,6 @@ export default function EditProjectGalleryPage() {
             Torna ai progetti
           </Button>
           <h1 className="text-2xl font-bold">Modifica Galleria: {project?.title || '[Progetto]'}</h1>
-          {tableName && <p className="text-sm text-gray-500">Tabella: {tableName}</p>}
         </div>
         
         <Button 

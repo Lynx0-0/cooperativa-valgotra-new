@@ -1,7 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -12,7 +10,9 @@ import {
   Package, 
   Briefcase, 
   LogOut,
-  ShoppingCart 
+  ShoppingCart,
+  Undo2,
+  ShieldCheck
 } from "lucide-react"
 
 import BookingManager from "@/components/admin/booking-manager"
@@ -20,54 +20,17 @@ import MessageManager from "@/components/admin/message-manager"
 import ProductManager from "@/components/admin/product-manager"
 import ProjectManager from "@/components/admin/project-manager"
 import OrderManager from "@/components/admin/order-manager"
+import WithdrawalManager from "@/components/admin/withdrawal-manager"
+import PrivacyManager from "@/components/admin/privacy-manager"
+import { supabase } from "@/lib/supabase"
+import { DATI_MANCANTI } from "@/lib/azienda"
 
 export default function AdminDashboardPage() {
-  const router = useRouter()
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
-  
-  useEffect(() => {
-    // Verifica l'autenticazione
-    const checkAuth = () => {
-      console.log("Verifica autenticazione...");
-      const authStatus = localStorage.getItem("admin_authenticated");
-      console.log("Stato auth:", authStatus);
-      const isAuth = authStatus === "true";
-      setIsAuthenticated(isAuth);
-      setIsLoading(false);
-      
-      if (!isAuth) {
-        console.log("Non autenticato, reindirizzamento...");
-        router.push("/admin/login");
-      } else {
-        console.log("Autenticato correttamente");
-      }
-    }
-    
-    checkAuth();
-  }, [router]);
-  
-  const handleLogout = () => {
-    localStorage.removeItem("admin_authenticated")
+  const handleLogout = async () => {
+    await supabase.auth.signOut({ scope: "local" })
     toast.success("Logout effettuato con successo")
-    router.push("/admin/login")
   }
-  
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-700 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Caricamento...</p>
-        </div>
-      </div>
-    )
-  }
-  
-  if (!isAuthenticated) {
-    return null // Sarà reindirizzato nel useEffect
-  }
-  
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Header */}
@@ -86,9 +49,15 @@ export default function AdminDashboardPage() {
       </header>
       
       {/* Main content */}
-      <main className="container py-8">
+      <div className="container py-8">
+        {DATI_MANCANTI.length > 0 && (
+          <div className="mb-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900">
+            <p className="font-bold">Ordini online disattivati: mancano dati obbligatori</p>
+            <p className="text-sm mt-1">{DATI_MANCANTI.join(", ")}. Vanno inseriti nel file src/lib/azienda.ts.</p>
+          </div>
+        )}
         <Tabs defaultValue="bookings" className="w-full">
-          <TabsList className="grid grid-cols-5 mb-8">
+          <TabsList className="flex flex-wrap h-auto w-full mb-8">
             <TabsTrigger value="bookings" className="flex items-center gap-2">
               <CalendarIcon size={16} />
               <span>Prenotazioni</span>
@@ -101,6 +70,10 @@ export default function AdminDashboardPage() {
               <ShoppingCart size={16} />
               <span>Ordini</span>
             </TabsTrigger>
+            <TabsTrigger value="withdrawals" className="flex items-center gap-2">
+              <Undo2 size={16} />
+              <span>Recessi</span>
+            </TabsTrigger>
             <TabsTrigger value="products" className="flex items-center gap-2">
               <Package size={16} />
               <span>Prodotti</span>
@@ -108,6 +81,10 @@ export default function AdminDashboardPage() {
             <TabsTrigger value="projects" className="flex items-center gap-2">
               <Briefcase size={16} />
               <span>Portfolio</span>
+            </TabsTrigger>
+            <TabsTrigger value="privacy" className="flex items-center gap-2">
+              <ShieldCheck size={16} />
+              <span>Privacy</span>
             </TabsTrigger>
           </TabsList>
           
@@ -180,15 +157,32 @@ export default function AdminDashboardPage() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          <TabsContent value="withdrawals" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Recessi</CardTitle>
+                <CardDescription>Dichiarazioni di recesso ricevute: rimborso entro 14 giorni</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <WithdrawalManager />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="privacy" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Richieste Privacy</CardTitle>
+                <CardDescription>Esporta o elimina i dati di una persona che lo richiede</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <PrivacyManager />
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
-      </main>
-      
-      {/* Footer */}
-      <footer className="bg-white border-t py-4">
-        <div className="container text-center text-sm text-gray-600">
-          &copy; 2025 Cooperativa Valgotra - Area Amministrativa
-        </div>
-      </footer>
+      </div>
     </div>
   )
 }

@@ -1,0 +1,106 @@
+name: valgotra
+
+x-comune: &comune
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "5m", max-file: "2" }
+
+services:
+  # Unico servizio raggiungibile dall'esterno, tramite Apache (HTTPS)
+  gateway:
+    <<: *comune
+    image: caddy:2-alpine
+    ports: ["${BIND:-127.0.0.1:8088}:8080"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    environment:
+      SITE_URL: ${SITE_URL:?eseguire prima script/installa.sh}
+    depends_on: [rest, auth]
+
+  # Postgres ufficiale: funziona con il kernel a pagine da 16K del Raspberry Pi 5
+  db:
+    <<: *comune
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
+    volumes:
+      - db-dati:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rest:
+    <<: *comune
+    image: postgrest/postgrest:v14.18
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_OPENAPI_MODE: disabled
+
+  auth:
+    <<: *comune
+    image: supabase/gotrue:v2.200.0
+    # Solo dal Raspberry stesso, per creare gli amministratori
+    ports: ["127.0.0.1:9999:9999"]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${API_URL}/auth/v1
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_ISSUER: ${API_URL}/auth/v1
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_PASSWORD_MIN_LENGTH: 12
+      GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
+
+  # Pannello Supabase, facoltativo: docker compose --profile studio up -d
+  studio:
+    <<: *comune
+    profiles: [studio]
+    image: supabase/studio:2026.12.21-sha-0ceff90
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on: [meta]
+    environment:
+      HOSTNAME: 0.0.0.0
+      STUDIO_PG_META_URL: http://meta:8080
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DEFAULT_ORGANIZATION_NAME: Cooperativa Valgotra
+      DEFAULT_PROJECT_NAME: Sito
+      SUPABASE_URL: http://gateway:8080
+      SUPABASE_PUBLIC_URL: ${API_URL}
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+
+  meta:
+    <<: *comune
+    profiles: [studio]
+    image: supabase/postgres-meta:v1.1.1
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: 5432
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: postgres
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
+
+volumes:
+  db-dati:
